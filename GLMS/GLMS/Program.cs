@@ -18,11 +18,15 @@ namespace GLMS
             builder.Services.AddScoped<Services.ContractQueryService>();
             builder.Services.AddSingleton<Services.FileTypeValidator>();
             builder.Services.AddScoped<Services.SignedAgreementStorageService>();
+            builder.Services.AddSingleton<Services.CurrencyCalculator>();
+            builder.Services.AddScoped<Services.UsdZarExchangeService>();
 
-            // Section 3 (Frankfurter / HttpClient): assisted by DeepSeek AI — i reviewed. Typed client + BaseAddress + timeout.
-            builder.Services.AddHttpClient<Services.UsdZarExchangeService>(client =>
+            // section 3: named http client via IHttpClientFactory (formative feedback — factory pattern not raw HttpClient ctor)
+            var exchangeApiBase = builder.Configuration["ExchangeRateApi:BaseUrl"]
+                ?? "https://api.frankfurter.app/";
+            builder.Services.AddHttpClient(Services.UsdZarExchangeService.HttpClientName, client =>
             {
-                client.BaseAddress = new Uri("https://api.frankfurter.app/");
+                client.BaseAddress = new Uri(exchangeApiBase);
                 client.Timeout = TimeSpan.FromSeconds(20);
             });
 

@@ -16,15 +16,18 @@ public class ServiceRequestController : Controller
     private readonly GlmsDbContext _db;
     private readonly ServiceRequestWorkflowService _workflow;
     private readonly UsdZarExchangeService _fx;
+    private readonly CurrencyCalculator _currency;
 
     public ServiceRequestController(
         GlmsDbContext db,
         ServiceRequestWorkflowService workflow,
-        UsdZarExchangeService fx)
+        UsdZarExchangeService fx,
+        CurrencyCalculator currency)
     {
         _db = db;
         _workflow = workflow;
         _fx = fx;
+        _currency = currency;
     }
 
     [HttpGet]
@@ -76,7 +79,17 @@ public class ServiceRequestController : Controller
             return View(model);
         }
 
-        var costZar = Math.Round(model.CostUsd * rate.Value, 2, MidpointRounding.AwayFromZero);
+        decimal costZar;
+        try
+        {
+            costZar = _currency.ConvertUsdToZar(model.CostUsd, rate.Value);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            ModelState.AddModelError(nameof(model.CostUsd), ex.Message);
+            await PopulateContractDropdownAsync(model);
+            return View(model);
+        }
 
         var entity = new ServiceRequest
         {

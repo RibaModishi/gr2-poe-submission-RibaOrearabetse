@@ -1,0 +1,73 @@
+@model GLMS.ViewModels.EditContractViewModel
+@{
+    ViewData["Title"] = "Edit contract";
+}
+
+<h1>@ViewData["Title"] #@Model.ContractId</h1>
+
+@if (TempData["Message"] is string msg)
+{
+    <div class="alert alert-success">@msg</div>
+}
+
+@if (!string.IsNullOrEmpty(Model.CurrentSignedAgreementFileName))
+{
+    <p>
+        Current file:
+        <a asp-action="Download" asp-route-id="@Model.ContractId">Download signed PDF</a>
+        <span class="text-muted small">(@Model.CurrentSignedAgreementFileName)</span>
+    </p>
+}
+else
+{
+    <p class="text-warning">No signed agreement on file yet.</p>
+}
+
+<form asp-action="Edit" method="post" enctype="multipart/form-data" class="mt-3">
+    <input type="hidden" asp-for="ContractId" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="ClientId" class="form-label"></label>
+        <select asp-for="ClientId" class="form-select" asp-items="ViewBag.ClientId"></select>
+        <span asp-validation-for="ClientId" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="StartDate" class="form-label"></label>
+            <input asp-for="StartDate" class="form-control" type="date" />
+            <span asp-validation-for="StartDate" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="EndDate" class="form-label"></label>
+            <input asp-for="EndDate" class="form-control" type="date" />
+            <span asp-validation-for="EndDate" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<GLMS.Models.ContractStatus>()"></select>
+        <span asp-validation-for="Status" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ServiceLevel" class="form-label"></label>
+        <input asp-for="ServiceLevel" class="form-control" />
+        <span asp-validation-for="ServiceLevel" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="SignedAgreement" class="form-label"></label>
+        <input asp-for="SignedAgreement" class="form-control" type="file" accept=".pdf,application/pdf" />
+        <span asp-validation-for="SignedAgreement" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Update contract</button>
+    <a class="btn btn-outline-secondary" asp-controller="AdminContracts" asp-action="Index">Back to admin search</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

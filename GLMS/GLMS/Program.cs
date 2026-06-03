@@ -16,6 +16,8 @@ namespace GLMS
 
             builder.Services.AddScoped<Services.ServiceRequestWorkflowService>();
             builder.Services.AddScoped<Services.ContractQueryService>();
+            builder.Services.AddSingleton<Services.FileTypeValidator>();
+            builder.Services.AddScoped<Services.SignedAgreementStorageService>();
 
             // Section 3 (Frankfurter / HttpClient): assisted by DeepSeek AI — i reviewed. Typed client + BaseAddress + timeout.
             builder.Services.AddHttpClient<Services.UsdZarExchangeService>(client =>

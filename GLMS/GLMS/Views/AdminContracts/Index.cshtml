@@ -33,6 +33,8 @@
             <th>End</th>
             <th>Status</th>
             <th>Service level</th>
+            <th>Signed PDF</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -45,6 +47,19 @@
                 <td>@c.EndDate.ToString("d")</td>
                 <td>@c.Status</td>
                 <td>@c.ServiceLevel</td>
+                <td>
+                    @if (!string.IsNullOrEmpty(c.SignedAgreementFileName))
+                    {
+                        <a asp-controller="Contracts" asp-action="Download" asp-route-id="@c.ContractId">Download</a>
+                    }
+                    else
+                    {
+                        <span class="text-muted">—</span>
+                    }
+                </td>
+                <td>
+                    <a asp-controller="Contracts" asp-action="Edit" asp-route-id="@c.ContractId">Edit</a>
+                </td>
             </tr>
         }
     </tbody>

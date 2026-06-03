@@ -29,3 +29,7 @@ Desktop.ini
 
 # User secrets (never commit real secrets)
 **/appsettings.*.local.json
+
+# uploaded pdfs stay on disk locally, not in git
+**/Uploads/**
+!**/Uploads/**/.gitkeep

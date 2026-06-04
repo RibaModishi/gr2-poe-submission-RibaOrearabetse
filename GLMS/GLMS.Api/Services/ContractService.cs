@@ -1,0 +1,87 @@
+using GLMS.Api.Dtos;
+using GLMS.Api.Repositories;
+using GLMS.Models;
+
+namespace GLMS.Api.Services;
+
+// business rules sit here - controller shouldnt care about dates/client checks etc
+public class ContractService : IContractService
+{
+    private readonly IContractRepository _contracts;
+
+    public ContractService(IContractRepository contracts)
+    {
+        _contracts = contracts;
+    }
+
+    public async Task<IReadOnlyList<ContractResponseDto>> GetContractsAsync(
+        ContractStatus? status,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken ct = default)
+    {
+        var rows = await _contracts.GetFilteredAsync(status, from, to, ct);
+        return rows.Select(Map).ToList();
+    }
+
+    public async Task<ContractResponseDto?> GetContractAsync(int id, CancellationToken ct = default)
+    {
+        var row = await _contracts.GetByIdAsync(id, ct);
+        return row is null ? null : Map(row);
+    }
+
+    public async Task<(ContractResponseDto? Result, string? Error)> CreateContractAsync(
+        CreateContractRequestDto request,
+        CancellationToken ct = default)
+    {
+        if (request.EndDate.Date < request.StartDate.Date)
+            return (null, "End date cannot be before start date.");
+
+        if (!await _contracts.ClientExistsAsync(request.ClientId, ct))
+            return (null, $"Client {request.ClientId} was not found.");
+
+        var entity = new Contract
+        {
+            ClientId = request.ClientId,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+            ServiceLevel = request.ServiceLevel,
+            Status = request.Status
+        };
+
+        var saved = await _contracts.AddAsync(entity, ct);
+        var loaded = await _contracts.GetByIdAsync(saved.ContractId, ct);
+        return (loaded is null ? null : Map(loaded), null);
+    }
+
+    public async Task<(ContractResponseDto? Result, string? Error, bool NotFound)> UpdateStatusAsync(
+        int id,
+        UpdateContractStatusRequestDto request,
+        CancellationToken ct = default)
+    {
+        var updated = await _contracts.UpdateStatusAsync(id, request.Status, ct);
+        if (updated is null)
+            return (null, null, true);
+
+        var loaded = await _contracts.GetByIdAsync(id, ct);
+        return (loaded is null ? null : Map(loaded), null, false);
+    }
+
+    // entity -> dto so json doesnt leak navigation props everywhere
+    private static ContractResponseDto Map(Contract c) =>
+        new(
+            c.ContractId,
+            c.ClientId,
+            c.Client?.Name ?? string.Empty,
+            c.StartDate,
+            c.EndDate,
+            c.Status,
+            c.ServiceLevel,
+            c.SignedAgreementFileName);
+}
+
+// References (accessed 4 Jun 2026):
+// - Service layer pattern overview: https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-application-layer-implementation-web-api
+// - Repository pattern with EF Core: https://learn.microsoft.com/en-us/ef/core/
+// - LINQ Select / ToList: https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/concepts/linq/basic-linq-query-operations
+// - returning tuples for (result, error) from service: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-tuples

@@ -18,6 +18,11 @@ public interface IContractRepository
     Task<Contract> AddAsync(Contract contract, CancellationToken ct = default);
 
     Task<Contract?> UpdateStatusAsync(int contractId, ContractStatus status, CancellationToken ct = default);
+
+    // full edit + pdf filename update (part 3 mvc refactor)
+    Task<Contract?> UpdateAsync(Contract contract, CancellationToken ct = default);
+
+    Task<Contract?> SetSignedAgreementFileNameAsync(int contractId, string fileName, CancellationToken ct = default);
 }
 
 // References (accessed 4 Jun 2026):

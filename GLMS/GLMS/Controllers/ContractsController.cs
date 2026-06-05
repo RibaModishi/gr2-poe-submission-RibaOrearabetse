@@ -1,24 +1,22 @@
-using GLMS.Data;
-using GLMS.Models;
-using GLMS.Services;
+using GLMS.ApiClients;
 using GLMS.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace GLMS.Controllers;
 
+// part 3 refactor - no dbcontext, all data via glms.api httpclient
 [Authorize]
 public class ContractsController : Controller
 {
-    private readonly GlmsDbContext _db;
-    private readonly SignedAgreementStorageService _pdfStorage;
+    private readonly GlmsApiClient _api;
+    private readonly Services.FileTypeValidator _pdfValidator; // still check pdf extension before upload
 
-    public ContractsController(GlmsDbContext db, SignedAgreementStorageService pdfStorage)
+    public ContractsController(GlmsApiClient api, Services.FileTypeValidator pdfValidator)
     {
-        _db = db;
-        _pdfStorage = pdfStorage;
+        _api = api;
+        _pdfValidator = pdfValidator;
     }
 
     [HttpGet]
@@ -39,10 +37,9 @@ public class ContractsController : Controller
             return View(model);
         }
 
-        string storedName;
         try
         {
-            storedName = await _pdfStorage.SavePdfAsync(model.SignedAgreement!, HttpContext.RequestAborted);
+            _pdfValidator.EnsurePdfOnly(model.SignedAgreement!.FileName);
         }
         catch (ArgumentException ex)
         {
@@ -51,43 +48,58 @@ public class ContractsController : Controller
             return View(model);
         }
 
-        var contract = new Contract
+        try
         {
-            ClientId = model.ClientId,
-            StartDate = model.StartDate,
-            EndDate = model.EndDate,
-            Status = model.Status,
-            ServiceLevel = model.ServiceLevel,
-            SignedAgreementFileName = storedName
-        };
+            // step 1: create contract json, step 2: upload pdf to api (same as part 2 flow but over http)
+            var created = await _api.CreateContractAsync(new
+            {
+                model.ClientId,
+                model.StartDate,
+                model.EndDate,
+                model.ServiceLevel,
+                model.Status
+            }, HttpContext.RequestAborted);
 
-        _db.Contracts.Add(contract);
-        await _db.SaveChangesAsync();
+            await _api.UploadSignedAgreementAsync(created.ContractId, model.SignedAgreement!, HttpContext.RequestAborted);
 
-        TempData["Message"] = "Contract saved with signed agreement.";
-        return RedirectToAction(nameof(Edit), new { id = contract.ContractId });
+            TempData["Message"] = "Contract saved with signed agreement.";
+            return RedirectToAction(nameof(Edit), new { id = created.ContractId });
+        }
+        catch (GlmsApiException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            await PopulateClientDropdownAsync(model.ClientId);
+            return View(model);
+        }
     }
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
-        var contract = await _db.Contracts.FindAsync(id);
-        if (contract is null)
-            return NotFound();
-
-        var model = new EditContractViewModel
+        try
         {
-            ContractId = contract.ContractId,
-            ClientId = contract.ClientId,
-            StartDate = contract.StartDate,
-            EndDate = contract.EndDate,
-            Status = contract.Status,
-            ServiceLevel = contract.ServiceLevel,
-            CurrentSignedAgreementFileName = contract.SignedAgreementFileName
-        };
+            var contract = await _api.GetContractAsync(id, HttpContext.RequestAborted);
+            if (contract is null)
+                return NotFound();
 
-        await PopulateClientDropdownAsync(model.ClientId);
-        return View(model);
+            var model = new EditContractViewModel
+            {
+                ContractId = contract.ContractId,
+                ClientId = contract.ClientId,
+                StartDate = contract.StartDate,
+                EndDate = contract.EndDate,
+                Status = contract.Status,
+                ServiceLevel = contract.ServiceLevel,
+                CurrentSignedAgreementFileName = contract.SignedAgreementFileName
+            };
+
+            await PopulateClientDropdownAsync(model.ClientId);
+            return View(model);
+        }
+        catch (GlmsApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
     }
 
     [HttpPost]
@@ -103,24 +115,11 @@ public class ContractsController : Controller
             return View(model);
         }
 
-        var contract = await _db.Contracts.FindAsync(id);
-        if (contract is null)
-            return NotFound();
-
-        contract.ClientId = model.ClientId;
-        contract.StartDate = model.StartDate;
-        contract.EndDate = model.EndDate;
-        contract.Status = model.Status;
-        contract.ServiceLevel = model.ServiceLevel;
-
         if (model.SignedAgreement is not null && model.SignedAgreement.Length > 0)
         {
             try
             {
-                var newName = await _pdfStorage.SavePdfAsync(model.SignedAgreement, HttpContext.RequestAborted);
-                _pdfStorage.TryDelete(contract.SignedAgreementFileName);
-                contract.SignedAgreementFileName = newName;
-                model.CurrentSignedAgreementFileName = newName;
+                _pdfValidator.EnsurePdfOnly(model.SignedAgreement.FileName);
             }
             catch (ArgumentException ex)
             {
@@ -130,33 +129,66 @@ public class ContractsController : Controller
             }
         }
 
-        await _db.SaveChangesAsync();
-        TempData["Message"] = "Contract updated.";
-        return RedirectToAction(nameof(Edit), new { id });
+        try
+        {
+            var updated = await _api.UpdateContractAsync(id, new
+            {
+                model.ClientId,
+                model.StartDate,
+                model.EndDate,
+                model.Status,
+                model.ServiceLevel
+            }, HttpContext.RequestAborted);
+
+            if (model.SignedAgreement is not null && model.SignedAgreement.Length > 0)
+            {
+                await _api.UploadSignedAgreementAsync(id, model.SignedAgreement, HttpContext.RequestAborted);
+                model.CurrentSignedAgreementFileName = updated.SignedAgreementFileName;
+            }
+
+            TempData["Message"] = "Contract updated.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+        catch (GlmsApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (GlmsApiException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            await PopulateClientDropdownAsync(model.ClientId);
+            return View(model);
+        }
     }
 
     [HttpGet]
     public async Task<IActionResult> Download(int id)
     {
-        var contract = await _db.Contracts.AsNoTracking().FirstOrDefaultAsync(c => c.ContractId == id);
-        if (contract is null)
-            return NotFound();
+        try
+        {
+            var contract = await _api.GetContractAsync(id, HttpContext.RequestAborted);
+            if (contract is null || string.IsNullOrEmpty(contract.SignedAgreementFileName))
+                return NotFound();
 
-        var fullPath = _pdfStorage.GetFullPath(contract.SignedAgreementFileName);
-        if (fullPath is null)
+            var stream = await _api.DownloadSignedAgreementAsync(id, HttpContext.RequestAborted);
+            var downloadName = $"contract-{contract.ContractId}-signed.pdf";
+            return File(stream, "application/pdf", downloadName);
+        }
+        catch (GlmsApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
             return NotFound();
-
-        var downloadName = $"contract-{contract.ContractId}-signed.pdf";
-        return PhysicalFile(fullPath, "application/pdf", downloadName);
+        }
     }
 
     private async Task PopulateClientDropdownAsync(int selectedClientId)
     {
-        var clients = await _db.Clients
-            .OrderBy(c => c.Name)
-            .Select(c => new { c.ClientId, c.Name })
-            .ToListAsync();
-
+        var clients = await _api.GetClientsAsync(HttpContext.RequestAborted);
         ViewBag.ClientId = new SelectList(clients, "ClientId", "Name", selectedClientId);
     }
 }
+
+// References (accessed 5 Jun 2026):
+// - HttpClient typed client: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-requests
+// - MVC controller actions: https://learn.microsoft.com/en-us/aspnet/core/mvc/controllers/actions
+// - File uploads in MVC: https://learn.microsoft.com/en-us/aspnet/core/mvc/models/file-uploads
+// - Anti-forgery tokens: https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery

@@ -22,6 +22,18 @@ public interface IContractService
         int id,
         UpdateContractStatusRequestDto request,
         CancellationToken ct = default);
+
+    // PUT full contract update (mvc edit page)
+    Task<(ContractResponseDto? Result, string? Error, bool NotFound)> UpdateContractAsync(
+        int id,
+        UpdateContractRequestDto request,
+        CancellationToken ct = default);
+
+    // POST multipart pdf for create/edit
+    Task<(ContractResponseDto? Result, string? Error, bool NotFound)> UploadSignedAgreementAsync(
+        int id,
+        IFormFile file,
+        CancellationToken ct = default);
 }
 
 // References (accessed 4 Jun 2026):

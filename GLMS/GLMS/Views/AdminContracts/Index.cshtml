@@ -1,4 +1,4 @@
-﻿@model IReadOnlyList<Contract>
+﻿@model IReadOnlyList<ContractListItemVm>
 @{
     ViewData["Title"] = "Admin — search contracts";
 }
@@ -42,7 +42,7 @@
         {
             <tr>
                 <td>@c.ContractId</td>
-                <td>@c.Client?.Name</td>
+                <td>@c.ClientName</td>
                 <td>@c.StartDate.ToString("d")</td>
                 <td>@c.EndDate.ToString("d")</td>
                 <td>@c.Status</td>

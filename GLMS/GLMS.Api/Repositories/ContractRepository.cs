@@ -71,6 +71,24 @@ public class ContractRepository : IContractRepository
         await _db.SaveChangesAsync(ct);
         return contract;
     }
+
+    // entity already tracked from GetByIdAsync - just save changes
+    public async Task<Contract?> UpdateAsync(Contract contract, CancellationToken ct = default)
+    {
+        await _db.SaveChangesAsync(ct);
+        return contract;
+    }
+
+    public async Task<Contract?> SetSignedAgreementFileNameAsync(int contractId, string fileName, CancellationToken ct = default)
+    {
+        var contract = await _db.Contracts.FirstOrDefaultAsync(c => c.ContractId == contractId, ct);
+        if (contract is null)
+            return null;
+
+        contract.SignedAgreementFileName = fileName;
+        await _db.SaveChangesAsync(ct);
+        return contract;
+    }
 }
 
 // References (accessed 4 Jun 2026):

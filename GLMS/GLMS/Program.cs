@@ -1,6 +1,5 @@
-using GLMS.Data;
+using GLMS.ApiClients;
 using Microsoft.AspNetCore.Authentication.Negotiate;
-using Microsoft.EntityFrameworkCore;
 
 namespace GLMS
 {
@@ -10,45 +9,45 @@ namespace GLMS
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // hook up ef core + sql server - connection string is in appsettings.json under ConnectionStrings:DefaultConnection
-            builder.Services.AddDbContext<GlmsDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-            builder.Services.AddScoped<Services.ServiceRequestWorkflowService>();
-            builder.Services.AddScoped<Services.ContractQueryService>();
+            // part 3 refactor - mvc is presentation only, glms.api owns sql + business rules
             builder.Services.AddSingleton<Services.FileTypeValidator>();
-            builder.Services.AddScoped<Services.SignedAgreementStorageService>();
-            builder.Services.AddSingleton<Services.CurrencyCalculator>();
-            builder.Services.AddScoped<Services.UsdZarExchangeService>();
 
-            // section 3: named http client via IHttpClientFactory (formative feedback — factory pattern not raw HttpClient ctor)
-            var exchangeApiBase = builder.Configuration["ExchangeRateApi:BaseUrl"]
-                ?? "https://api.frankfurter.app/";
-            builder.Services.AddHttpClient(Services.UsdZarExchangeService.HttpClientName, client =>
+            var apiBase = builder.Configuration["GlmsApi:BaseUrl"]
+                ?? throw new InvalidOperationException("GlmsApi:BaseUrl is not configured.");
+            if (!apiBase.EndsWith('/'))
+                apiBase += "/";
+
+            // separate httpclient for login (no bearer handler on that one)
+            builder.Services.AddSingleton<GlmsApiAuthService>();
+            builder.Services.AddTransient<GlmsApiAuthHandler>();
+            builder.Services.AddHttpClient(GlmsApiAuthService.AuthHttpClientName, client =>
             {
-                client.BaseAddress = new Uri(exchangeApiBase);
-                client.Timeout = TimeSpan.FromSeconds(20);
+                client.BaseAddress = new Uri(apiBase);
+                client.Timeout = TimeSpan.FromSeconds(60);
             });
+            // typed client used by all controllers - handler adds jwt automatically
+            builder.Services.AddHttpClient<GlmsApiClient>(client =>
+            {
+                client.BaseAddress = new Uri(apiBase);
+                client.Timeout = TimeSpan.FromSeconds(60);
+            }).AddHttpMessageHandler<GlmsApiAuthHandler>();
 
             builder.Services.AddControllersWithViews();
 
             builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
-            .AddNegotiate();
+                .AddNegotiate();
 
             builder.Services.AddAuthorization(options =>
             {
-                // By default, all incoming requests will be authorized according to the default policy.
                 options.FallbackPolicy = options.DefaultPolicy;
             });
             builder.Services.AddRazorPages();
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
@@ -68,8 +67,8 @@ namespace GLMS
     }
 }
 
-// References (accessed 18-20 Apr 2026):
-// - DbContext configuration & DI: https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/
-// - ASP.NET Core dependency injection: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/dependency-injection
+// References (accessed 5 Jun 2026):
 // - IHttpClientFactory in ASP.NET Core: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-requests
+// - Typed HttpClient with DI: https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory#typed-clients
+// - JWT from MVC to API: https://learn.microsoft.com/en-us/aspnet/core/security/authentication/jwt-authn
 // - Authorization in ASP.NET Core: https://learn.microsoft.com/en-us/aspnet/core/security/authorization/introduction

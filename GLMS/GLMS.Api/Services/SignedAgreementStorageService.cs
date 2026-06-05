@@ -1,6 +1,6 @@
-namespace GLMS.Services;
+namespace GLMS.Api.Services;
 
-// section 4: save signed pdf to disk (not blob in db) + guid filename so uploads dont overwrite each other
+// pdf files on disk under Uploads/Contracts - api owns storage in part 3
 public class SignedAgreementStorageService
 {
     private readonly IWebHostEnvironment _env;
@@ -38,10 +38,8 @@ public class SignedAgreementStorageService
         if (string.IsNullOrWhiteSpace(storedFileName))
             return null;
 
-        // only the file name is allowed (stops ../../ tricks)
         var safeName = Path.GetFileName(storedFileName);
         var fullPath = Path.Combine(ContractsFolder, safeName);
-
         return File.Exists(fullPath) ? fullPath : null;
     }
 
@@ -52,3 +50,6 @@ public class SignedAgreementStorageService
             File.Delete(fullPath);
     }
 }
+
+// References (accessed 5 Jun 2026):
+// - IFormFile upload: https://learn.microsoft.com/en-us/aspnet/core/mvc/models/file-uploads

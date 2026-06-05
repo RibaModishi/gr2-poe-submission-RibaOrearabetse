@@ -1,22 +1,60 @@
+using System.Text;
+using GLMS.Api.Auth;
 using GLMS.Api.Repositories;
 using GLMS.Api.Services;
 using GLMS.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
-// part 3 - api startup. only this project hits sql for contract endpoints (mvc still has its own dbcontext until next refactor)
+// part 3 - api startup. only this project hits sql (mvc uses httpclient to call here)
 var builder = WebApplication.CreateBuilder(args);
 
-// ef + connection string from appsettings.json (same GLMS db as part 2)
 builder.Services.AddDbContext<GlmsDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// repo + service pattern from rubric - scoped = one per http request which is what you want with ef
 builder.Services.AddScoped<IContractRepository, ContractRepository>();
+builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<IServiceRequestRepository, ServiceRequestRepository>();
 builder.Services.AddScoped<IContractService, ContractService>();
+builder.Services.AddScoped<IClientService, ClientService>();
+builder.Services.AddScoped<IServiceRequestService, ServiceRequestService>();
+builder.Services.AddScoped<ServiceRequestWorkflowService>();
+builder.Services.AddSingleton<FileTypeValidator>();
+builder.Services.AddSingleton<CurrencyCalculator>();
+builder.Services.AddScoped<SignedAgreementStorageService>();
+builder.Services.AddScoped<UsdZarExchangeService>();
+builder.Services.AddSingleton<JwtTokenService>();
+
+var exchangeApiBase = builder.Configuration["ExchangeRateApi:BaseUrl"]
+    ?? "https://api.frankfurter.app/";
+builder.Services.AddHttpClient(UsdZarExchangeService.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri(exchangeApiBase);
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+
+// jwt so mvc can call api with bearer token (part 3 brief)
+var jwtKey = builder.Configuration["Jwt:Key"]!;
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        };
+    });
+builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(); // brief wants swagger so i can test endpoints in the browser
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -27,15 +65,15 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
 
-// References (accessed 4 Jun 2026):
+// References (accessed 4-5 Jun 2026):
 // - ASP.NET Core minimal hosting / Program.cs: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/overview
 // - DbContext DI setup: https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/
-// - SQL Server provider for EF: https://learn.microsoft.com/en-us/ef/core/providers/sql-server/
 // - Dependency injection lifetimes (Scoped): https://learn.microsoft.com/en-us/aspnet/core/fundamentals/dependency-injection
+// - JWT bearer authentication: https://learn.microsoft.com/en-us/aspnet/core/security/authentication/jwt-authn
 // - Swashbuckle / Swagger in ASP.NET Core: https://learn.microsoft.com/en-us/aspnet/core/tutorials/web-api-help-pages-using-swagger
-// - MapControllers middleware: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/routing

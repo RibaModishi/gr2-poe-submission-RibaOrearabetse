@@ -11,8 +11,17 @@ using Microsoft.OpenApi.Models;
 // part 3 - api startup. only this project hits sql (mvc uses httpclient to call here)
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<GlmsDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Testing env = in-memory db for integration tests (avoids needing sql server in dotnet test)
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddDbContext<GlmsDbContext>(options =>
+        options.UseInMemoryDatabase("GlmsIntegrationTests"));
+}
+else
+{
+    builder.Services.AddDbContext<GlmsDbContext>(options =>
+        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+}
 
 builder.Services.AddScoped<IContractRepository, ContractRepository>();
 builder.Services.AddScoped<IClientRepository, ClientRepository>();
@@ -97,6 +106,9 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// lets WebApplicationFactory spin up the api in integration tests
+public partial class Program { }
 
 // References (accessed 4-5 Jun 2026):
 // - ASP.NET Core minimal hosting / Program.cs: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/overview

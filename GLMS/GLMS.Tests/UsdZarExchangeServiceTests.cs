@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using GLMS.Services;
+using GLMS.Api.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GLMS.Tests;

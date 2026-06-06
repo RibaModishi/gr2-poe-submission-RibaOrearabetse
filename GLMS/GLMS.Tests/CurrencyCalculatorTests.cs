@@ -1,4 +1,4 @@
-﻿using GLMS.Services;
+﻿using GLMS.Api.Services;
 
 namespace GLMS.Tests;
 

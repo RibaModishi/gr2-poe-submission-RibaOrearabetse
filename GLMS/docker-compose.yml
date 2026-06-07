@@ -1,0 +1,50 @@
+# part 3 section 4 - run full stack with one command
+# from this folder: docker compose up --build
+services:
+  sql-server-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sql-server-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Glms@Docker123"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"Glms@Docker123\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  glms-backend-api:
+    build:
+      context: .
+      dockerfile: GLMS.Api/Dockerfile
+    container_name: glms-backend-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+    ports:
+      - "5080:8080"
+    volumes:
+      - api_uploads:/app/Uploads
+    depends_on:
+      sql-server-db:
+        condition: service_healthy
+
+  glms-frontend-web:
+    build:
+      context: .
+      dockerfile: GLMS/Dockerfile
+    container_name: glms-frontend-web
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+    ports:
+      - "5252:8080"
+    depends_on:
+      - glms-backend-api
+
+volumes:
+  sql_data:
+  api_uploads:

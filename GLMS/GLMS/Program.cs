@@ -1,5 +1,8 @@
 using GLMS.ApiClients;
+using GLMS.Auth;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Authorization;
 
 namespace GLMS
 {
@@ -34,13 +37,26 @@ namespace GLMS
 
             builder.Services.AddControllersWithViews();
 
-            builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
-                .AddNegotiate();
-
-            builder.Services.AddAuthorization(options =>
+            // docker = linux container, negotiate (windows) auth wont work there
+            if (builder.Environment.IsEnvironment("Docker"))
             {
-                options.FallbackPolicy = options.DefaultPolicy;
-            });
+                builder.Services.AddAuthentication("Docker")
+                    .AddScheme<AuthenticationSchemeOptions, DockerAuthHandler>("Docker", _ => { });
+                builder.Services.AddAuthorization(options =>
+                {
+                    options.FallbackPolicy = options.DefaultPolicy;
+                });
+            }
+            else
+            {
+                builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
+                    .AddNegotiate();
+
+                builder.Services.AddAuthorization(options =>
+                {
+                    options.FallbackPolicy = options.DefaultPolicy;
+                });
+            }
             builder.Services.AddRazorPages();
 
             var app = builder.Build();
@@ -51,9 +67,11 @@ namespace GLMS
                 app.UseHsts();
             }
 
-            app.UseHttpsRedirection();
+            if (!app.Environment.IsEnvironment("Docker"))
+                app.UseHttpsRedirection();
             app.UseRouting();
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapStaticAssets();

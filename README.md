@@ -1,210 +1,100 @@
-# GLMS (General Logistics Management System)
+# GLMS — Global Logistics Management System
 
-This is my PROG7311 POE Part 2 submission project.  
-I built a logistics management web application in ASP.NET Core MVC where staff can manage clients, contracts, and service requests with business rules, API integration, and unit testing.
+PROG7311 POE TechMove Logistics.
 
-## Student Details
-
-- **Module:** PROG7311
-- **Assessment:** POE Part 2
-- **Student Name:** Orearabetse Riba
-- **Student Number:** ST10446648
-- **Repository:** (https://github.com/EMGPRS/prog7311-part-2-submission-slot-2-RibaOrearabetse)
--  **Youtube:** https://youtu.be/9aLdW_ukaKQ
+I built this as a logistics management system where staff can manage clients, contracts, and service requests. Part 2 was a single MVC app talking straight to SQL Server. Part 3 split it into a Web API backend and an MVC frontend that calls the API with JWT — plus integration tests and Docker Compose.
 
 ---
 
-## Project Overview
+## Student details
 
-GLMS is an internal system for managing:
-
-- Client records
-- Contract lifecycle and status
-- Service requests linked to contracts
-- Currency conversion from USD input to ZAR output
-- Admin contract filtering by date range and status
-
-This project uses Entity Framework Core (Code First), SQL Server, and ASP.NET Core MVC with Razor views.
+- Name: Orearababetse Riba
+- Student number: ST10446648
+- Module: PROG7311
+- Part 2 demo: https://youtu.be/9aLdW_ukaKQ
+- Part 3 demo: [paste your new YouTube link here]
 
 ---
 
-## Tech Stack
+## What's in the solution
 
-- .NET / ASP.NET Core MVC
-- Entity Framework Core (Code First)
-- SQL Server (SQLEXPRESS)
-- Razor Views + Bootstrap
-- xUnit (unit testing)
-- Frankfurter API (exchange rate data)
+| Project | What it does |
+|---------|--------------|
+| GLMS.Api | REST API, JWT auth, EF Core, SQL Server, Swagger |
+| GLMS | MVC frontend — calls the API via HttpClient (no direct DB access) |
+| GLMS.Tests | Unit tests + integration tests (21 total) |
 
----
+How data flows:
 
-## Features Implemented
-
-## 1) Core Data + Database Design
-
-- Created models for `Client`, `Contract`, and `ServiceRequest`
-- Added enum statuses (`ContractStatus`, `ServiceRequestStatus`)
-- Configured `GlmsDbContext` with Fluent API:
-  - keys
-  - required and length rules
-  - relationships
-  - indexes
-  - decimal precision for money
-- Used EF migration to generate and apply schema to SQL Server
+Browser → GLMS (MVC) → HttpClient + JWT → GLMS.Api → SQL Server
 
 ---
 
-## 2) Workflow Logic
+## Main features
 
-- Enforced business rule:
-  - a `ServiceRequest` cannot be created if the parent contract is `Expired` or `OnHold`
-- Implemented in service layer (`ServiceRequestWorkflowService`)
-- Called from `ServiceRequestController` before saving
-- Added admin search/filter with LINQ (`ContractQueryService`):
-  - filter by status
-  - filter by date range
-  - combine both filters
-
----
-
-## 3) External API Integration (Consumption)
-
-- Integrated external currency API using `HttpClient`
-- Endpoint used: Frankfurter (`USD -> ZAR`)
-- On the create service request page:
-  - user enters **USD** amount
-  - system retrieves current USD/ZAR rate
-  - UI shows a conversion preview
-  - server converts and saves final cost in **ZAR**
-- Added handling when API is unavailable (validation message shown and save blocked)
+- Client, contract, and service request management
+- Contract PDF upload/download (GUID filenames, PDF-only validation)
+- Business rule: can't create a service request on an Expired or OnHold contract
+- USD to ZAR conversion using the Frankfurter exchange rate API
+- Admin contract search (status + date range)
+- JWT-protected API endpoints with Swagger testing
+- Docker Compose stack: SQL Server + API + MVC
 
 ---
 
-## 4) Unit Testing (Quality Assurance)
+## How to run locally (Visual Studio)
 
-A separate test project was created: `GLMS.Tests` using **xUnit**.
+1. Clone the repo and open GLMS/GLMS.slnx
+2. Make sure SQL Server Express is running (localhost\SQLEXPRESS)
+3. Update the connection string in GLMS.Api/appsettings.json if needed
+4. Apply migrations from the GLMS.Api folder:
 
-Tested business logic includes:
-
-- **Currency conversion**
-  - correct math output for known inputs
-  - rounding behavior
-  - invalid input handling (negative amount / invalid rate)
-- **File validation**
-  - allows `.pdf`
-  - rejects restricted types like `.exe`, `.png`, `.txt`
-  - rejects empty file names
-
-Current test result: **11 tests passed**.
-
-### Unit Test Evidence
-
-![Unit tests passing](https://github.com/user-attachments/assets/e02a121f-0dde-4b33-85cd-92342c0c1d1f)
-
-```
-
----
-
-## Security and Validation Notes
-
-- `[Authorize]` used for authenticated access to protected pages
-- `[ValidateAntiForgeryToken]` used on POST create action
-- Data annotations used on view models for form validation
-- Business rules validated server-side (not only JavaScript)
-
----
-
-## How to Run the Project
-
-1. Clone repository
-2. Open solution in Visual Studio
-3. Check connection string in `appsettings.json`
-4. Run EF migration update:
-
-```powershell
+cd GLMS/GLMS.Api
 dotnet ef database update
-```
 
-5. Run project:
+5. Start both projects using the "API + MVC" launch profile
+6. Open:
+   - MVC: https://localhost:7256
+   - API Swagger: https://localhost:7080/swagger
 
-```powershell
-dotnet run
-```
-
-6. Open browser and navigate to app URL
+API login for Swagger: username glms, password GlmsDev123 (dev credentials in appsettings).
 
 ---
 
-## How to Run Tests
+## How to run with Docker
 
-From solution folder:
+Make sure Docker Desktop is running, then:
 
-```powershell
+cd GLMS
+docker compose up --build
+
+Then open:
+- MVC: http://localhost:5252
+- Swagger: http://localhost:5080/swagger
+
+In Docker, MVC shows "Hello, docker-demo-user!" because Linux containers can't use Windows Negotiate auth — that's expected for the container demo.
+
+---
+
+## How to run tests
+
+cd GLMS
 dotnet test
-```
 
-or run tests from Visual Studio Test Explorer.
-
----
-
-## AI Assistance Declaration
-
-Parts of this project were assisted by **DeepSeek** for guidance, explanation support, and draft code suggestions.  
-All implementation decisions, integration into this codebase, debugging, testing, and final submission checks were completed and verified by me.
+You should see 21 tests passed (13 unit + 8 integration).
 
 ---
 
-## References 
+## AI assistance
 
-Microsoft Corporation (2024) *EF Core DbContext configuration and dependency injection.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/ (Accessed: 18 April 2026).
+Parts of this project were assisted by Microsoft Copilot and DeepSeek for guidance and draft suggestions. I integrated everything, tested it, and verified the final submission myself.
 
-Microsoft Corporation (2024) *EF Core model building.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/modeling/ (Accessed: 18 April 2026).
+---
 
-Microsoft Corporation (2024) *EF Core relationships.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/modeling/relationships (Accessed: 18 April 2026).
+## Repo structure
 
-Microsoft Corporation (2024) *EF Core indexes.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/modeling/indexes (Accessed: 18 April 2026).
-
-Microsoft Corporation (2024) *EF Core entity properties.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/modeling/entity-properties (Accessed: 18 April 2026).
-
-Microsoft Corporation (2024) *Dependency injection in ASP.NET Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/dependency-injection (Accessed: 18 April 2026).
-
-Microsoft Corporation (2024) *Controllers and actions in ASP.NET Core MVC.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/mvc/controllers/actions (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Model binding in ASP.NET Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/mvc/models/model-binding (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Model validation in ASP.NET Core MVC and Razor Pages.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/mvc/models/validation (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Prevent Cross-Site Request Forgery (XSRF/CSRF) attacks in ASP.NET Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Authorization in ASP.NET Core (Introduction).* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/security/authorization/introduction (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Role-based authorization in ASP.NET Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/security/authorization/roles (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Make HTTP requests using IHttpClientFactory in ASP.NET Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-requests (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *System.Text.Json overview.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/overview (Accessed: 20 April 2026).
-
-Frankfurter (n.d.) *Frankfurter API Documentation.* Available at: https://www.frankfurter.app/docs/ (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *System.ComponentModel.DataAnnotations Namespace.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/api/system.componentmodel.dataannotations (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Querying Data in EF Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/querying/ (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Loading Related Data in EF Core.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/ef/core/querying/related-data/ (Accessed: 20 April 2026).
-
-Microsoft Corporation (2024) *Math.Round Method.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/api/system.math.round (Accessed: 22 April 2026).
-
-Microsoft Corporation (2024) *MidpointRounding Enum.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/api/system.midpointrounding (Accessed: 22 April 2026).
-
-Microsoft Corporation (2024) *Path.GetExtension Method.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/api/system.io.path.getextension (Accessed: 22 April 2026).
-
-Microsoft Corporation (2024) *StringComparison Enum.* Microsoft Learn. Available at: https://learn.microsoft.com/en-us/dotnet/api/system.stringcomparison (Accessed: 22 April 2026).
-
-xUnit.net (n.d.) *Getting Started with xUnit.net.* Available at: https://xunit.net/docs/getting-started/v2/getting-started (Accessed: 22 April 2026).
-
-xUnit API (n.d.) *Assert.Throws.* Available at: https://api.xunit.net/v3/2.0.1/v3.2.0.1-Xunit.Assert.Throws.html (Accessed: 22 April 2026).
-
-xUnit API (n.d.) *Record.Exception.* Available at: https://api.xunit.net/v3/3.0.0/v3.3.0.0-Xunit.Record.Exception.html (Accessed: 22 April 2026).
-```
-
+GLMS/
+├── GLMS.Api/          ← backend API (owns the database)
+├── GLMS/              ← MVC frontend
+├── GLMS.Tests/        ← tests
+└── docker-compose.yml ← full stack in containers

@@ -12,7 +12,7 @@ I built this as a logistics management system where staff can manage clients, co
 - Student number: ST10446648
 - Module: PROG7311
 - Part 2 demo: https://youtu.be/9aLdW_ukaKQ
-- Part 3 demo: [paste your new YouTube link here]
+- Part 3 demo: https://youtu.be/ny1H08svVZY
 
 ---
 

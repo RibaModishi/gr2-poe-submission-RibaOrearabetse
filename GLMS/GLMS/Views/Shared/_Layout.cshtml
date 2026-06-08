@@ -9,6 +9,12 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/GLMS.styles.css" asp-append-version="true" />
 </head>
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    string NavClass(string controller, string action) =>
+        currentController == controller && currentAction == action ? "nav-link text-dark active" : "nav-link text-dark";
+}
 <body>
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
@@ -27,16 +33,16 @@
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Clients" asp-action="Create">New client</a>
+                            <a class="@NavClass("Clients", "Create")" asp-controller="Clients" asp-action="Create">New client</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Contracts" asp-action="Create">New contract</a>
+                            <a class="@NavClass("Contracts", "Create")" asp-controller="Contracts" asp-action="Create">New contract</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="ServiceRequest" asp-action="Create">New request</a>
+                            <a class="@NavClass("ServiceRequest", "Create")" asp-controller="ServiceRequest" asp-action="Create">New request</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="AdminContracts" asp-action="Index">Admin contracts</a>
+                            <a class="@NavClass("AdminContracts", "Index")" asp-controller="AdminContracts" asp-action="Index">Admin contracts</a>
                         </li>
                     </ul>
                     <p class="nav navbar-text">Hello, @User.Identity?.Name!</p>

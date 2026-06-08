@@ -10,6 +10,11 @@
     <div class="alert alert-success">@msg</div>
 }
 
+@if (ViewBag.ApiError is string apiErr)
+{
+    <div class="alert alert-warning">@apiErr</div>
+}
+
 <p class="text-muted">Need a client first? <a asp-controller="Clients" asp-action="Create">Add a client</a>.</p>
 
 <form asp-action="Create" method="post" enctype="multipart/form-data" class="mt-3">

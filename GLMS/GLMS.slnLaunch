@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "API + MVC",
+    "Projects": [
+      {
+        "Path": "GLMS.Api\\GLMS.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "GLMS\\GLMS.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

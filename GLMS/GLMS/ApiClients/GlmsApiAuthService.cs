@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using GLMS.ApiClients.Models;
 
@@ -40,20 +41,28 @@ public class GlmsApiAuthService
                 Password = _config["GlmsApi:Password"]
             };
 
-            using var response = await http.PostAsJsonAsync("api/auth/login", payload, ct);
-            if (!response.IsSuccessStatusCode)
+            try
             {
-                var body = await response.Content.ReadAsStringAsync(ct);
-                throw new GlmsApiException(response.StatusCode, $"API login failed: {body}");
+                using var response = await http.PostAsJsonAsync("api/auth/login", payload, ct);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var body = await response.Content.ReadAsStringAsync(ct);
+                    throw new GlmsApiException(response.StatusCode, $"API login failed: {body}");
+                }
+
+                var login = await response.Content.ReadFromJsonAsync<LoginResponseDto>(cancellationToken: ct);
+                if (login is null || string.IsNullOrWhiteSpace(login.Token))
+                    throw new GlmsApiException(response.StatusCode, "API login returned no token.");
+
+                _token = login.Token;
+                _expiresUtc = DateTime.UtcNow.AddHours(8);
+                return _token;
             }
-
-            var login = await response.Content.ReadFromJsonAsync<LoginResponseDto>(cancellationToken: ct);
-            if (login is null || string.IsNullOrWhiteSpace(login.Token))
-                throw new GlmsApiException(response.StatusCode, "API login returned no token.");
-
-            _token = login.Token;
-            _expiresUtc = DateTime.UtcNow.AddHours(8);
-            return _token;
+            catch (HttpRequestException)
+            {
+                throw new GlmsApiException(HttpStatusCode.ServiceUnavailable,
+                    "Cannot reach GLMS API — start GLMS.Api first (https://localhost:7080), then refresh this page.");
+            }
         }
         finally
         {

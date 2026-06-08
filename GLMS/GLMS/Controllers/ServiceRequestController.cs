@@ -66,18 +66,26 @@ public class ServiceRequestController : Controller
 
     private async Task PopulateContractDropdownAsync(CreateServiceRequestViewModel vm)
     {
-        var contracts = await _api.GetContractsAsync(null, null, null, HttpContext.RequestAborted);
-        var items = contracts
-            .OrderByDescending(c => c.ContractId)
-            .Select(c => new
-            {
-                c.ContractId,
-                Label = "#" + c.ContractId + " — " + c.ClientName + " (" + c.Status + ")"
-            })
-            .ToList();
+        try
+        {
+            var contracts = await _api.GetContractsAsync(null, null, null, HttpContext.RequestAborted);
+            var items = contracts
+                .OrderByDescending(c => c.ContractId)
+                .Select(c => new
+                {
+                    c.ContractId,
+                    Label = "#" + c.ContractId + " — " + c.ClientName + " (" + c.Status + ")"
+                })
+                .ToList();
 
-        vm.ContractId = vm.ContractId == 0 && items.Any() ? items.First().ContractId : vm.ContractId;
-        ViewBag.ContractId = new SelectList(items, "ContractId", "Label", vm.ContractId);
+            vm.ContractId = vm.ContractId == 0 && items.Any() ? items.First().ContractId : vm.ContractId;
+            ViewBag.ContractId = new SelectList(items, "ContractId", "Label", vm.ContractId);
+        }
+        catch (GlmsApiException ex)
+        {
+            ViewBag.ApiError = ex.Message;
+            ViewBag.ContractId = new SelectList(Array.Empty<object>(), "ContractId", "Label");
+        }
     }
 }
 

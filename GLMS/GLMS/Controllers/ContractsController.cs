@@ -182,8 +182,16 @@ public class ContractsController : Controller
 
     private async Task PopulateClientDropdownAsync(int selectedClientId)
     {
-        var clients = await _api.GetClientsAsync(HttpContext.RequestAborted);
-        ViewBag.ClientId = new SelectList(clients, "ClientId", "Name", selectedClientId);
+        try
+        {
+            var clients = await _api.GetClientsAsync(HttpContext.RequestAborted);
+            ViewBag.ClientId = new SelectList(clients, "ClientId", "Name", selectedClientId);
+        }
+        catch (GlmsApiException ex)
+        {
+            ViewBag.ApiError = ex.Message;
+            ViewBag.ClientId = new SelectList(Array.Empty<object>(), "ClientId", "Name");
+        }
     }
 }
 
